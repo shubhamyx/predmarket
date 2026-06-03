@@ -16,6 +16,40 @@ export default function Markets() {
     fetchUser()
   }, [])
 
+useEffect(() => {
+  let ws
+
+  const connect = () => {
+    ws = new WebSocket('ws://localhost:8000/ws')
+
+    ws.onopen = () => console.log('WebSocket connected!')
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data)
+      if (data.type === 'price_update') {
+        setMarkets(prev => prev.map(m =>
+          m.id === data.market_id
+            ? { ...m, yes_price: data.yes_price, no_price: data.no_price }
+            : m
+        ))
+      }
+    }
+
+    ws.onerror = (e) => console.log('WebSocket error:', e)
+
+    ws.onclose = () => {
+      console.log('WebSocket closed, reconnecting in 2s...')
+      setTimeout(connect, 2000) // auto reconnect
+    }
+  }
+
+  connect()
+
+  return () => {
+    if (ws) ws.close()
+  }
+}, [])
+
   const fetchMarkets = async () => {
     try {
       const res = await api.get('/markets/')
@@ -111,8 +145,7 @@ export default function Markets() {
           <div key={market.id} style={styles.card}>
             <div style={styles.cardHeader}>
               <span style={{
-                ...styles.status,
-                background: market.status === 'open' ? '#166534' : '#7f1d1d'
+                ...styles.status,                background: market.status === 'open' ? '#166534' : '#7f1d1d'
               }}>
                 {market.status}
               </span>

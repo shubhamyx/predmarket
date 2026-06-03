@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from database import get_db
@@ -11,6 +11,7 @@ router = APIRouter()
 
 @router.post("/", response_model=TradeResponse)
 async def create_trade(
+    request: Request,
     trade: TradeCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -51,7 +52,16 @@ async def create_trade(
     db.add(new_trade)
     await db.commit()
 
-    # Re-fetch to ensure all fields are loaded
+    # Broadcast new prices to all connected clients
+    manager = request.app.state.manager
+    print(f"Broadcasting price update for market {market.id}, yes={market.yes_price}, no={market.no_price}")
+    await manager.broadcast({
+        "type": "price_update",
+        "market_id": market.id,
+        "yes_price": market.yes_price,
+        "no_price": market.no_price
+    })
+
     result = await db.execute(select(Trade).where(Trade.id == new_trade.id))
     saved_trade = result.scalar_one_or_none()
     return saved_trade
