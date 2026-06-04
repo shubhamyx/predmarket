@@ -2,10 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from database import get_db
-from models import Market, MarketStatus
+from models import Market, MarketStatus, Trade, User
 from schemas import MarketCreate, MarketResponse
 from auth import get_current_user
-from models import User
 from typing import List
 
 router = APIRouter()
@@ -47,6 +46,7 @@ async def resolve_market(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    # Get the market
     result = await db.execute(select(Market).where(Market.id == market_id))
     market = result.scalar_one_or_none()
     if not market:
@@ -54,8 +54,27 @@ async def resolve_market(
     if market.status == MarketStatus.resolved:
         raise HTTPException(status_code=400, detail="Market already resolved")
 
+    # Resolve the market
     market.status = MarketStatus.resolved
     market.resolved_outcome = outcome
+    await db.commit()
+
+    # Get all trades for this market
+    result = await db.execute(select(Trade).where(Trade.market_id == market_id))
+    trades = result.scalars().all()
+
+    # Pay out winners
+    winning_position = "yes" if outcome else "no"
+    for trade in trades:
+        if trade.position == winning_position:
+            # Get the user
+            result = await db.execute(select(User).where(User.id == trade.user_id))
+            user = result.scalar_one_or_none()
+            if user:
+                payout = trade.contracts * 1.0  # each contract pays $1
+                user.balance += payout
+                print(f"Paying out ${payout:.2f} to user {user.username}")
+
     await db.commit()
     await db.refresh(market)
     return market

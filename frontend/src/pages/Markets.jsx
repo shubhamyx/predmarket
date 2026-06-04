@@ -96,6 +96,17 @@ useEffect(() => {
     }
   }
 
+  const resolveMarket = async (marketId, outcome) => {
+  try {
+    await api.post(`/markets/${marketId}/resolve?outcome=${outcome}`)
+    fetchMarkets()
+    fetchUser()
+    alert(`Market resolved ${outcome ? 'YES' : 'NO'}! Payouts sent to winners.`)
+  } catch (err) {
+    alert(err.response?.data?.detail || 'Failed to resolve market')
+  }
+}
+
   return (
     <div style={styles.container}>
 
@@ -176,6 +187,26 @@ useEffect(() => {
                 Trade
               </button>
             )}
+               
+            {market.status === 'open' && (
+              <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                <button style={styles.resolveYes} onClick={() => resolveMarket(market.id, true)}>
+                  Resolve YES
+                </button>
+                <button style={styles.resolveNo} onClick={() => resolveMarket(market.id, false)}>
+                  Resolve NO
+                </button>
+              </div>
+            )}
+
+            {market.status === 'resolved' && (
+              <div style={styles.resolved}>
+                Resolved: {market.resolved_outcome ? '✅ YES' : '❌ NO'}
+              </div>
+            )}
+
+            
+
           </div>
         ))}
       </div>
@@ -245,4 +276,7 @@ const styles = {
   modalPrices: { display: 'flex', justifyContent: 'space-between', marginBottom: '16px', color: '#aaa', fontSize: '14px' },
   yesBtn: { flex: 1, padding: '10px', background: '#166534', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '14px' },
   noBtn: { flex: 1, padding: '10px', background: '#7f1d1d', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '14px' },
+  resolveYes: { flex: 1, padding: '8px', background: '#14532d', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '12px' },
+  resolveNo: { flex: 1, padding: '8px', background: '#450a0a', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '12px' },
+  resolved: { textAlign: 'center', padding: '8px', background: '#1e293b', borderRadius: '8px', fontSize: '14px', color: '#94a3b8' }
 }
